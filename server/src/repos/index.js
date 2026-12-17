@@ -3,10 +3,11 @@ const log = require('../utils/logger');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// In Docker the API can start a few seconds before MongoDB accepts connections, so retry with a growing delay.
 async function connectWithRetry(mongoose, uri, retries) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      await mongoose.connect(uri, { maxPoolSize: 20, serverSelectionTimeoutMS: 5000 });
+      await mongoose.connect(uri, { maxPoolSize: 20, serverSelectionTimeoutMS: 5000 }); // one pooled connection shared by REST and sockets
       return;
     } catch (e) {
       if (attempt >= retries) throw e;

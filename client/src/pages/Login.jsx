@@ -4,10 +4,11 @@ import { useAuth } from '../auth.jsx';
 import Logo from '../components/Logo.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 
+// Used for both /login and /signup.
 export default function Login({ mode = 'login' }) {
   const { login, register } = useAuth();
   const nav = useNavigate();
-  const back = (useLocation().state || {}).from;
+  const back = (useLocation().state || {}).from; // where the visitor was heading before sign-in
   const signup = mode === 'signup';
   const [form, setForm] = useState({ email: '', password: '', displayName: '', role: 'viewer' });
   const [error, setError] = useState('');

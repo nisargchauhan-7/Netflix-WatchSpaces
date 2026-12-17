@@ -1,3 +1,6 @@
+// Optional hosted/open-source LLM via any OpenAI-compatible /chat/completions endpoint
+// (OpenAI, Groq, Gemini's OpenAI-compat endpoint, Ollama, vLLM...). The model only ever sees the
+// retrieved timeline entries and must cite their ids; the engine verifies the citations.
 const config = require('../config');
 
 const enabled = () => Boolean(config.llm.baseUrl && config.llm.apiKey && config.llm.model);

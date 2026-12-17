@@ -13,7 +13,7 @@ export default function Checkout() {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [paid, setPaid] = useState(false); // stops the "already on this plan" redirect from jumping ahead of the success page
   useEffect(() => { api('/billing/plans', { auth: false }).then(setInfo).catch((e) => setError(e.message)); }, []);
   if (!PRICE[plan]) return <Navigate to="/pricing" replace />;
   if (!paid && user.plan === plan) return <Navigate to="/settings" replace />;
@@ -22,7 +22,7 @@ export default function Checkout() {
     setBusy(true); setError('');
     try {
       const r = await api('/billing/checkout', { method: 'POST', body: { plan } });
-      if (r.url) { window.location.assign(r.url); return; }
+      if (r.url) { window.location.assign(r.url); return; } // Stripe's own page takes the card details
       const done = await api('/billing/demo-activate', { method: 'POST', body: { plan } });
       setPaid(true); applyUser(done.user);
       nav('/billing/success?demo=1', { replace: true });

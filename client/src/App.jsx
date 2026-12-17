@@ -18,7 +18,7 @@ import Checkout, { BillingSuccess } from './pages/Checkout.jsx';
 function Protected({ children, role }) {
   const { user } = useAuth();
   const here = useLocation();
-  if (!user) return <Navigate to="/login" replace state={{ from: `${here.pathname}${here.search}` }} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: `${here.pathname}${here.search}` }} />; // sign in, then come back here
   if (role === 'admin' && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return children;
 }

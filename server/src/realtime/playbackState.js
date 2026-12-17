@@ -1,3 +1,7 @@
+// Authoritative playback state machine (pure, clock-injected, unit tested).
+// state: { status: 'paused'|'playing'|'seeking'|'buffering', position, updatedAt, resume }
+// `position` is the position at `updatedAt` (server ms); it only advances while status === 'playing'.
+
 const STATUSES = ['paused', 'playing', 'seeking', 'buffering'];
 
 const TRANSITIONS = {
@@ -16,6 +20,7 @@ function currentPosition(state, now = Date.now(), durationSeconds = Infinity) {
   return Math.max(0, Math.min(p, durationSeconds));
 }
 
+// Returns { ok:true, state } or { ok:false, reason }. Never mutates the input.
 function transition(state, action, { position, now = Date.now(), durationSeconds = Infinity } = {}) {
   const row = TRANSITIONS[state.status];
   const target = row && row[action];
@@ -28,6 +33,7 @@ function transition(state, action, { position, now = Date.now(), durationSeconds
   const next = { status: target, position: pos, updatedAt: now, resume: state.resume };
 
   if (action === 'seek') {
+    // Remember what to go back to once the seek settles.
     next.resume = state.status === 'playing' || (state.status === 'seeking' && state.resume === 'playing')
       || (state.status === 'buffering' && state.resume === 'playing') ? 'playing' : 'paused';
   }
@@ -38,21 +44,26 @@ function transition(state, action, { position, now = Date.now(), durationSeconds
   return { ok: true, state: next };
 }
 
+// ---- Drift correction -------------------------------------------------------------------------
+// drift = clientPosition - expectedPosition (seconds). Positive: client is ahead.
 const DRIFT = { inSync: 0.1, micro: 1.5, rate: 0.05 };
 
 function computeCorrection({ drift, status }) {
   const a = Math.abs(drift);
   if (status !== 'playing') {
+    // Paused clients must show exactly the room's frame; no rate games.
     return a > 0.25 ? { action: 'seek' } : { action: 'none' };
   }
   if (a <= DRIFT.inSync) return { action: 'none' };
   if (a <= DRIFT.micro) {
+    // Gentle: speed up / slow down by 5% for just long enough to absorb the drift.
     return { action: 'rate', rate: drift > 0 ? 1 - DRIFT.rate : 1 + DRIFT.rate, durationMs: Math.round((a / DRIFT.rate) * 1000) };
   }
   return { action: 'seek' };
 }
 
 function driftOf({ reportedPosition, reportedAt, state, now, oneWayLatencyMs = 0, durationSeconds }) {
+  // The report describes the client's frame at (now - latency); compare to the room at that same moment.
   const at = (reportedAt !== undefined ? reportedAt : now) - oneWayLatencyMs;
   return reportedPosition - currentPosition(state, Math.min(at, now), durationSeconds);
 }

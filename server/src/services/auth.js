@@ -6,7 +6,7 @@ const { bad, unauthorized, conflict } = require('../utils/errors');
 const { sanitizeText, isEmail, isString } = require('../utils/sanitize');
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const SELF_SERVICE_ROLES = ['viewer', 'host'];
+const SELF_SERVICE_ROLES = ['viewer', 'host']; // both mean "member" // admin can never be self-assigned
 
 function signAccess(user) {
   return jwt.sign({ sub: user.id, role: user.role, name: user.displayName }, config.jwt.secret, {
@@ -19,7 +19,7 @@ function signRefresh(user) {
   });
 }
 function verifyAccess(token) {
-  return jwt.verify(token, config.jwt.secret);
+  return jwt.verify(token, config.jwt.secret); // throws on invalid/expired
 }
 
 const publicUser = (u) => ({
@@ -58,7 +58,7 @@ function createAuthService(repos) {
     async login({ email, password }) {
       if (!isString(email) || !isString(password)) throw bad('Email and password are required');
       const user = await repos.users.findByEmail(email);
-
+      // Same error for unknown user / wrong password: no account enumeration.
       const ok = user && (await bcrypt.compare(password, user.passwordHash));
       if (!ok) throw unauthorized('Invalid email or password');
       return issue(user);
@@ -70,7 +70,7 @@ function createAuthService(repos) {
       try { payload = jwt.verify(refreshToken, config.jwt.refreshSecret); } catch (e) { throw unauthorized('Invalid refresh token'); }
       const user = await repos.users.findById(payload.sub);
       if (!user || user.refreshTokenHash !== sha(refreshToken)) throw unauthorized('Refresh token revoked');
-      return issue(user);
+      return issue(user); // rotation: the old refresh token stops working
     },
 
     async changePassword(userId, { currentPassword, newPassword }) {
@@ -80,7 +80,7 @@ function createAuthService(repos) {
       const user = await repos.users.findById(userId);
       if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) throw unauthorized('Current password is incorrect');
       const updated = await repos.users.update(userId, { passwordHash: await bcrypt.hash(newPassword, config.bcryptRounds) });
-      return issue(updated);
+      return issue(updated); // new tokens; every other device's refresh token stops working
     },
 
     async logout(userId) { await repos.users.update(userId, { refreshTokenHash: null }); },

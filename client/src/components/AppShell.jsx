@@ -64,6 +64,7 @@ export default function AppShell() {
   );
 }
 
+// Slim header for the room: the video gets the whole screen.
 export function FocusShell() {
   const nav = useNavigate();
   return (

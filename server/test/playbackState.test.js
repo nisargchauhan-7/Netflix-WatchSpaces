@@ -18,7 +18,7 @@ describe('playback state machine', () => {
     let s = run(createState(T0), 'play', { position: 0 });
     s = run(s, 'seek', { position: 120 });
     expect(s.status).toBe('seeking');
-    expect(currentPosition(s, T0 + 3000)).toBe(120);
+    expect(currentPosition(s, T0 + 3000)).toBe(120); // frozen while seeking
     const r = transition(s, 'seekDone', { now: T0 + 500 });
     expect(r.state.status).toBe('playing');
     expect(r.state.position).toBe(120);
@@ -79,6 +79,7 @@ describe('drift correction', () => {
   });
   test('driftOf compensates for latency', () => {
     const state = { status: 'playing', position: 100, updatedAt: T0, resume: 'playing' };
+    // At T0+2000 the room is at 102. A client report arriving now, sent ~100ms ago from position 101.9, is in sync.
     expect(driftOf({ reportedPosition: 101.9, state, now: T0 + 2000, oneWayLatencyMs: 100 })).toBeCloseTo(0, 2);
     expect(driftOf({ reportedPosition: 101.9, state, now: T0 + 2000, oneWayLatencyMs: 0 })).toBeCloseTo(-0.1, 2);
   });

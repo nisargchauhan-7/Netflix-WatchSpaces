@@ -1,3 +1,5 @@
+// AI Content Engine: ingest_timeline -> retrieve_context -> generate_answer / dueCards / variations.
+// Kept independent from the socket layer so it can be unit-tested without a connection.
 const { buildIndex, retrieve, dueCards } = require('./retrieval');
 const llm = require('./llm');
 const { sanitizeText } = require('../utils/sanitize');
@@ -27,13 +29,13 @@ function extractive(hits) {
 }
 
 function createEngine({ llmClient = llm } = {}) {
-  const cache = new Map();
+  const cache = new Map(); // `${titleId}:${version}` -> { events, index }
 
   function ingest(title) {
     const key = `${title.id}:${title.subtitleVersion || 1}:${(title.timeline || []).length}`;
     let entry = cache.get(key);
     if (!entry) {
-      for (const k of cache.keys()) if (k.startsWith(`${title.id}:`)) cache.delete(k);
+      for (const k of cache.keys()) if (k.startsWith(`${title.id}:`)) cache.delete(k); // drop stale versions
       const events = [...(title.timeline || [])].sort((a, b) => a.ts - b.ts);
       entry = { events, index: buildIndex(events) };
       cache.set(key, entry);
@@ -55,9 +57,9 @@ function createEngine({ llmClient = llm } = {}) {
         const context = hits.map(({ event: e }) => ({ id: e.id, type: e.type, at: fmt(e.ts), name: e.name || e.term, text: e.text || e.definition }));
         const out = await llmClient.generate({ question: q, context });
         const allowed = new Set(hits.map((h) => h.event.id));
-        const cited = out.sources.filter((s) => allowed.has(s));
+        const cited = out.sources.filter((s) => allowed.has(s)); // reject hallucinated citations
         if (out.answer && cited.length) { answer = sanitizeText(out.answer, 600); used = cited; mode = 'llm'; }
-      } catch (e) {  }
+      } catch (e) { /* fall through to the extractive path: keeps latency bounded and answers grounded */ }
     }
     if (!answer) { answer = extractive(hits); used = hits.slice(0, 2).map((h) => h.event.id); }
     const byId = new Map(hits.map((h) => [h.event.id, h.event]));
@@ -76,6 +78,7 @@ function createEngine({ llmClient = llm } = {}) {
   };
 }
 
+// Deterministic tally: most votes wins; ties resolve to the option listed first (the original).
 function tallyVotes(options, votes) {
   const counts = Object.fromEntries(options.map((o) => [o.id, 0]));
   Object.values(votes).forEach((optId) => { if (optId in counts) counts[optId] += 1; });

@@ -40,7 +40,7 @@ if (require.main === module) {
       if (stopping) return;
       stopping = true;
       log.info('server.stopping', { signal });
-
+      // Safety net: if connections will not drain, exit anyway.
       setTimeout(() => { log.error('server.shutdown.forced'); process.exit(1); }, config.shutdownTimeoutMs).unref();
       try { await s.close(); log.info('server.stopped'); process.exit(0); } catch (e) { log.error('server.shutdown.failed', { error: e.message }); process.exit(1); }
     };

@@ -1,3 +1,4 @@
+// Two playheads on one line: the product in one mark.
 export function LogoMark() {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true">

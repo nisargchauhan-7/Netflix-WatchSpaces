@@ -1,8 +1,13 @@
+// Scripted multi-client load test. Measures real numbers for PRD section 10.2:
+//   playback fan-out latency, sync drift (as computed by the server), AI answer latency, API latency.
+// Usage:  node scripts/loadtest.js [clients=10]           (starts an in-process server, in-memory store)
+//         BASE_URL=http://localhost:4000 node scripts/loadtest.js 10   (against a running server; needs host@/ demo seed)
+// Note: client and server share one machine, so network latency is ~0. Numbers are a floor, not a WAN result.
 const fs = require('fs');
 const path = require('path');
 
 const BASE_URL = process.env.BASE_URL;
-if (!BASE_URL) process.env.NODE_ENV = 'test';
+if (!BASE_URL) process.env.NODE_ENV = 'test'; // lifts the auth rate limits for the in-process run
 const { io: ioc } = require('socket.io-client');
 
 const N = Math.min(50, Math.max(2, Number(process.argv[2]) || 10));
@@ -40,17 +45,18 @@ async function main() {
   const hostSock = await connect(host.accessToken);
   await emit(hostSock, 'room.join', { watchSpaceId: ws.watchSpaceId });
   const clients = [];
-  let joinAttempts = 1; let joinOk = 1;
+  let joinAttempts = 1; let joinOk = 1; // the host's own join above succeeded
   for (const v of viewers) {
     const sock = await connect(v.accessToken);
     const ack = await emit(sock, 'room.join', { watchSpaceId: ws.watchSpaceId, inviteCode: ws.inviteCode });
     joinAttempts += 1;
     if (!ack.ok) { console.log(`join failed for ${v.user.displayName}: ${ack.error}`); sock.close(); continue; }
-    joinOk += 1;
+    joinOk += 1; // a join counts as successful only if the snapshot says the room is playable
     clients.push({ sock, name: v.user.displayName, state: ack.state, offset: ack.serverNow - Date.now(), rtt: 0, recv: [] });
   }
   console.log(`Joined ${clients.length} clients + host to room ${ws.watchSpaceId}`);
 
+  // clock sync for every client (NTP-style, best of 5)
   for (const c of clients) {
     let best = null;
     for (let i = 0; i < 5; i += 1) {
@@ -63,6 +69,7 @@ async function main() {
     c.sock.on('room.playback.update', (m) => { c.state = m.payload; c.recv.push({ at: Date.now(), p: m.payload }); });
   }
 
+  // 1) fan-out latency: host action -> arrival at every client (same machine clock)
   const fanout = [];
   await emit(hostSock, 'room.playback.update', { state: 'play', positionSeconds: 10 });
   await sleep(300);
@@ -79,6 +86,7 @@ async function main() {
   await emit(hostSock, 'room.playback.update', { state: 'play', positionSeconds: 30 });
   await sleep(300);
 
+  // 2) drift: each simulated client "plays" from the last update using its synced clock and reports every second
   const t0 = Date.now(); const driftClientSide = [];
   while (Date.now() - t0 < 15000) {
     await Promise.all(clients.map(async (c) => {
@@ -90,15 +98,17 @@ async function main() {
     await sleep(1000);
   }
 
+  // 3) AI latency
   await emit(hostSock, 'room.playback.update', { state: 'seek', positionSeconds: 300 });
   await emit(hostSock, 'room.playback.update', { state: 'seekDone' });
   const ai = [];
   const questions = ['Who is Frank?', 'What happened so far?', 'What does slapstick mean?', 'Who made this film?', 'Who is this character?'];
   for (let round_ = 0; round_ < questions.length; round_ += 1) {
     await Promise.all(clients.map(async (c) => { const t = Date.now(); const r = await emit(c.sock, 'room.ai.ask', { question: questions[round_] }); if (r && r.ok) ai.push(Date.now() - t); }));
-    await sleep(1100);
+    await sleep(1100); // per-user rate limit is 1 question/second
   }
 
+  // 4) API latency (non-AI)
   const apiMs = [];
   for (let i = 0; i < 150; i += 1) { const t = Date.now(); await api('GET', i % 2 ? '/titles' : '/dashboard', { token: host.accessToken }); apiMs.push(Date.now() - t); }
 

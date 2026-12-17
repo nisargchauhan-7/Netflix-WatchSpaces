@@ -17,11 +17,13 @@ export const GENRE_COLORS = {
   Thriller: '#8d99ae', Documentary: '#06d6a0', Action: '#f94144', Romance: '#ff6fb5', Family: '#90be6d',
 };
 
+// Posters are generated from the title's first genre, so no image files are needed.
 export function posterGradient(title) {
   const c1 = GENRE_COLORS[(title.genres || [])[0]] || '#e5484d';
   const c2 = GENRE_COLORS[(title.genres || [])[1]] || '#1b1b26';
   return `linear-gradient(140deg, ${c1} 0%, ${c2} 100%)`;
 }
 
+// A title can be played if it has its own video or any episode with a video (the server works this out for the list).
 export const isPlayable = (t) => Boolean(t && (t.playable ?? t.videoAssetUrl));
 export const roleLabel = (role) => (role === 'admin' ? 'Admin' : 'Member');

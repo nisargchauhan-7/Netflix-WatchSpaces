@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { formatTime } from '../lib/format.js';
 import { epKey, getProgress, getSeen, setSeen, setSeenMany } from '../lib/userStore.js';
 
+// Seasons and episodes of a series, with what has been watched and what is left.
+// Episodes that have video link to the player and are ticked off automatically when finished; for the rest the viewer ticks them off.
 export default function EpisodeList({ title, userId, currentKey, version = 0, compact = false }) {
   const seasons = title.seasons || [];
   const [seasonNo, setSeasonNo] = useState(() => { const m = /^s(\d+)e/.exec(currentKey || ''); return m ? Number(m[1]) : (seasons[0] || {}).number; });

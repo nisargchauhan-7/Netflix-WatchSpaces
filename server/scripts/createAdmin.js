@@ -1,3 +1,6 @@
+// Creates (or promotes) a real admin account without using the demo seed.
+//   ADMIN_PASSWORD='a-long-passphrase' npm run create-admin -- you@example.com "Your Name"
+// The password comes from an environment variable so it never appears in the process list or shell history of the command.
 require('dotenv').config({ quiet: true });
 const bcrypt = require('bcryptjs');
 const { createRepos } = require('../src/repos');

@@ -1,3 +1,5 @@
+// Fails fast on unsafe production settings, instead of starting a server that is quietly insecure.
+// Returns { errors, warnings }; src/index.js refuses to start when errors is not empty.
 function validateConfig(cfg, env = process.env) {
   const errors = [];
   const warnings = [];

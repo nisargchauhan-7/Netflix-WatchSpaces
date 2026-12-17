@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+// A small, honest picture of the core mechanic: a guest drifts behind the host, then is nudged back.
+// It is an illustration (values are for show), and it stays still when reduced motion is requested.
 const STEPS = [4, 38, 96, 182, 120, 61, 22, 6];
 
 export default function SyncDemo() {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatTime } from '../lib/format.js';
 
+// Shows an open group vote to everyone, and the host's "a variation point is coming up" offer.
 export default function VotePanel({ room }) {
   const { vote, setVote, offer, setOffer, isHost, send, snapshot } = room;
   const [left, setLeft] = useState(0);

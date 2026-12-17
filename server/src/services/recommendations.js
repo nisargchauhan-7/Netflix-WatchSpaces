@@ -1,5 +1,6 @@
 const { train, recommend } = require('../recs/recommender');
 
+// Lazily retrains when new interaction data has been recorded (batch retrain, no redeploy needed).
 function createRecommendationService(repos) {
   let model = null; let dirty = true; let training = null;
 

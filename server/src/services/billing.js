@@ -1,3 +1,7 @@
+// Plans, checkout and billing.
+//   stripe mode: Stripe Checkout (a page hosted by Stripe). We never see card numbers. Needs STRIPE_SECRET_KEY (use a sk_test_ key).
+//   demo mode:   no card, no money. Clearly labelled in the UI. Only when BILLING_DEMO allows it (default: not in production).
+//   off:         neither is set up; checkout answers 503.
 const crypto = require('crypto');
 const config = require('../config');
 const { bad, forbidden, HttpError } = require('../utils/errors');

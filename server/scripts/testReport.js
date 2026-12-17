@@ -1,3 +1,4 @@
+// Generates docs/TEST_REPORT.md from a real Jest run:  npm run test:report
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');

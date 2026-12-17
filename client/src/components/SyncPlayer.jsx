@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatTime } from '../lib/format.js';
 
+// Video player kept in sync with the room.
+//  - Host: normal controls; play/pause/seek are sent to the server (the source of truth).
+//  - Everyone else: no controls; mirrors the server state and reports its position every 2s so the
+//    server can nudge it back (gentle playback-rate change for small drift, a seek for big drift).
 export default function SyncPlayer({ room, title, timeline, locale }) {
   const { socket, isHost, snapshot, send, serverNow, rttRef, hostDisconnected, applied, reactions, myId } = room;
   const videoRef = useRef(null);
-  const suppressUntil = useRef(0);
+  const suppressUntil = useRef(0); // ignore the video events caused by our own programmatic changes
   const lastState = useRef(null);
   const seekPending = useRef(false);
   const bufferPending = useRef(false);
@@ -18,7 +22,7 @@ export default function SyncPlayer({ room, title, timeline, locale }) {
   const apply = useCallback((s) => {
     const v = videoRef.current;
     lastState.current = s;
-    if (!v || v.readyState < 1) return;
+    if (!v || v.readyState < 1) return; // re-applied on loadedmetadata
     const elapsed = s.status === 'playing' ? (serverNow() - s.serverTime) / 1000 : 0;
     const target = s.positionSeconds + elapsed;
     suppressUntil.current = Date.now() + 900;
@@ -27,19 +31,22 @@ export default function SyncPlayer({ room, title, timeline, locale }) {
     else v.pause();
   }, [serverNow]);
 
+  // initial state on join / reconnect
   useEffect(() => { if (snapshot) apply(snapshot.state); }, [snapshot, apply]);
 
+  // live playback updates from the host
   useEffect(() => {
     if (!socket) return undefined;
     const onUpdate = (m) => {
       const p = m.payload;
-      if (isHost && p.issuedBy === myId) return;
+      if (isHost && p.issuedBy === myId) return; // our own action echoed back
       apply({ status: p.status, positionSeconds: p.positionSeconds, serverTime: p.serverTime });
     };
     socket.on('room.playback.update', onUpdate);
     return () => socket.off('room.playback.update', onUpdate);
   }, [socket, apply, isHost, myId]);
 
+  // drift reports (participants only)
   useEffect(() => {
     if (isHost) return undefined;
     const report = async () => {
@@ -62,6 +69,7 @@ export default function SyncPlayer({ room, title, timeline, locale }) {
     return () => { clearTimeout(first); clearInterval(id); clearTimeout(rateTimer.current); };
   }, [isHost, send, rttRef, hostDisconnected]);
 
+  // captions: authored subtitle lines (per-locale alternates) and the winner of any applied variation
   useEffect(() => {
     const id = setInterval(() => {
       const v = videoRef.current; if (!v) return;
@@ -76,6 +84,7 @@ export default function SyncPlayer({ room, title, timeline, locale }) {
 
   useEffect(() => { if (videoRef.current) videoRef.current.muted = muted; }, [muted]);
 
+  // host -> server
   const hostEmit = (state) => {
     const v = videoRef.current;
     if (!isHost || !v || Date.now() < suppressUntil.current || hostDisconnected) return;

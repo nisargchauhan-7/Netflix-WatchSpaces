@@ -1,3 +1,8 @@
+// Sample catalogue: real film and series NAMES, release years and broad genres, so the product looks like a real library.
+// Only factual metadata is used. No posters, descriptions, artwork or video from these works are included, and the project
+// has no affiliation with their owners. "minutes" is the film's running time, or a typical episode length for a series.
+// Only the three authored titles in data/titles.js have a video and a timeline; these entries feed browsing and recommendations.
+// category: '' (general), 'anime' (Japanese animation) or 'cartoon' (Western and other animation, series and films).
 const M = (name, year, genres, minutes, category = '') => ({ name, year, kind: 'movie', genres, minutes, category });
 const S = (name, year, genres, minutes, category = '') => ({ name, year, kind: 'series', genres, minutes, category });
 

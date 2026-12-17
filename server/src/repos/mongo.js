@@ -1,3 +1,4 @@
+// Thin Mongoose-backed repositories. Everything returns plain objects with a string `id`.
 const mongoose = require('mongoose');
 const M = require('../models');
 

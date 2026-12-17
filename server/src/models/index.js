@@ -30,10 +30,11 @@ const Title = mongoose.model('Title', new Schema({
   year: Number,
   kind: { type: String, enum: ['movie', 'series'], default: 'movie' },
   category: { type: String, enum: ['', 'anime', 'cartoon'], default: '' },
-  seasons: { type: [mongoose.Schema.Types.Mixed], default: [] },
-  streamUrl: { type: String, default: '' },
+  seasons: { type: [mongoose.Schema.Types.Mixed], default: [] }, // [{ number, name, episodes: [{ number, name, minutes, overview, videoAssetUrl?, streamUrl? }] }]
+  streamUrl: { type: String, default: '' }, // optional adaptive (HLS) stream with several qualities; videoAssetUrl is the plain file fallback
   hasTimeline: { type: Boolean, default: false },
   subtitleVersion: { type: Number, default: 1 },
+  // Embedded: the timeline is read as a whole far more often than partially updated (PRD 7.2.1).
   timeline: { type: [Schema.Types.Mixed], default: [] },
 }, opts));
 
@@ -52,7 +53,7 @@ const WatchSpace = mongoose.model('WatchSpace', new Schema({
     votingEnabled: { type: Boolean, default: true },
     triviaEnabled: { type: Boolean, default: true },
   },
-  stats: { type: Schema.Types.Mixed, default: null },
+  stats: { type: Schema.Types.Mixed, default: null }, // snapshot written when the session ends
   startedAt: Date,
   endedAt: Date,
 }, opts));

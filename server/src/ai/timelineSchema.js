@@ -1,3 +1,4 @@
+// Documented schema for a title's metadata timeline (JSON or YAML upload).
 const Ajv = require('ajv');
 const YAML = require('yaml');
 
@@ -62,10 +63,12 @@ function parseTimeline(content, format = 'json') {
   }
 }
 
+// Returns { ok, errors:[{path,message}], timeline } where timeline has ids assigned and events sorted by ts.
 function validateTimeline(raw, { durationSeconds } = {}) {
   const errors = [];
   if (!validateSchema(raw)) {
     validateSchema.errors.forEach((e) => {
+      // Skip the noisy "must match then schema" wrapper; the nested 'required' error is the useful one.
       if (e.keyword === 'if') return;
       errors.push({ path: e.instancePath || '/', message: e.message + (e.params && e.params.missingProperty ? ` (${e.params.missingProperty})` : '') });
     });

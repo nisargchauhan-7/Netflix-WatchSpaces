@@ -1,0 +1,91 @@
+erDiagram
+    USER ||--o{ WATCHSPACE : "hosts (hostUserId)"
+    USER }o--o{ WATCHSPACE : "participates (participantIds)"
+    USER }o--o{ WATCHSPACE : "banned from (bannedUserIds)"
+    TITLE ||--o{ WATCHSPACE : "is watched in (titleId)"
+    TITLE ||--|{ TIMELINE_EVENT : "embeds"
+    WATCHSPACE ||--o{ CHATMESSAGE : "has (watchSpaceId)"
+    WATCHSPACE ||--o{ SESSIONEVENT : "logs (watchSpaceId)"
+    USER ||--o{ INTERACTION : "has (userId)"
+    TITLE ||--o{ INTERACTION : "is rated in (titleId)"
+    USER ||--o{ CHATMESSAGE : "sends (userId)"
+    USER ||--o{ SESSIONEVENT : "causes (userId)"
+
+    USER {
+        ObjectId _id PK
+        string email UK
+        string displayName
+        string passwordHash
+        enum role "viewer|host|admin"
+        enum plan "free|pro|studio"
+        string stripeCustomerId
+        string stripeSubscriptionId
+        string subtitleLocale
+        string[] genreAffinity
+        string refreshTokenHash
+        date createdAt
+    }
+    TITLE {
+        ObjectId _id PK
+        string name
+        number durationSeconds
+        string[] genres "indexed"
+        string videoAssetUrl
+        string streamUrl
+        string kind "movie|series"
+        string category "anime|cartoon|empty"
+        json seasons "episodes of a series"
+        boolean hasTimeline
+        number subtitleVersion
+        date createdAt
+    }
+    TIMELINE_EVENT {
+        string id "unique within title"
+        number ts "seconds"
+        number endTs
+        enum type "scene|character|trivia|glossary|subtitle|variationPoint"
+        enum priority "high|normal|low"
+        string text
+        object alternates "locale to text"
+        object options "variation options"
+    }
+    WATCHSPACE {
+        ObjectId _id PK
+        ObjectId titleId FK
+        ObjectId hostUserId FK
+        string inviteCode UK
+        enum privacy "public|invite"
+        enum status "scheduled|live|ended"
+        ObjectId[] participantIds
+        ObjectId[] bannedUserIds
+        object settings "maxParticipants, aiVerbosity, votingEnabled, triviaEnabled"
+        object stats "snapshot at end"
+        date startedAt
+        date endedAt
+    }
+    CHATMESSAGE {
+        ObjectId _id PK
+        ObjectId watchSpaceId FK "indexed"
+        ObjectId userId FK
+        enum type "chat|ai_answer|system"
+        string body
+        number seq "stable order"
+        number tsSeconds
+    }
+    SESSIONEVENT {
+        ObjectId _id PK
+        ObjectId watchSpaceId FK "indexed"
+        string type "join|leave|chat|ai_question|trivia|vote_open|variation_applied..."
+        ObjectId userId FK
+        date at
+        object meta
+    }
+    INTERACTION {
+        ObjectId _id PK
+        ObjectId userId FK
+        ObjectId titleId FK
+        number watchedSeconds
+        boolean completed
+        number rating "1-5"
+        ObjectId[] coWatchedWith
+    }

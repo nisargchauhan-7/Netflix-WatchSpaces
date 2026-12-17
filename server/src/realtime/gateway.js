@@ -1,3 +1,6 @@
+// Real-time sync & event gateway (Socket.IO). One Socket.IO room per watchSpaceId.
+// Authoritative playback state lives in memory per room; only coarse data is persisted
+// (batched chat + session event log, session summary on end) per PRD 9.4.
 const { Server } = require('socket.io');
 const crypto = require('crypto');
 const config = require('../config');
@@ -18,6 +21,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
   const startedAt = Date.now();
   const stats = { sockets: 0, eventsIn: 0, eventsOut: 0 };
 
+  // ---- helpers --------------------------------------------------------------------------------
   const envelope = (room, event, payload) => ({ event, watchSpaceId: room.id, payload, ts: Date.now() });
   function emitRoom(room, event, payload) { stats.eventsOut += 1; io.to(room.id).emit(event, envelope(room, event, payload)); }
   function emitUser(room, userId, event, payload) {
@@ -40,7 +44,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
       await repos.chat.insertMany(msgs);
       await repos.events.append(evts);
     } catch (e) {
-      room.chatBuffer.unshift(...msgs); room.eventBuffer.unshift(...evts);
+      room.chatBuffer.unshift(...msgs); room.eventBuffer.unshift(...evts); // retry next flush
       log.error('flush.failed', { watchSpaceId: room.id, error: e.message });
     }
   }
@@ -61,6 +65,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     quality: qualityOf(p.rtt), connected: p.sockets.size > 0,
   }));
 
+  // ---- room lifecycle -----------------------------------------------------------------------
   async function getRoom(id) {
     if (rooms.has(id)) return rooms.get(id);
     if (loading.has(id)) return loading.get(id);
@@ -89,6 +94,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     try { return await p; } finally { loading.delete(id); }
   }
 
+  // The host never sends drift reports (it is the reference), so track how far it has watched from the room clock.
   function trackHost(room) {
     const h = room.participants.get(room.hostId);
     if (h) h.maxPosition = Math.max(h.maxPosition || 0, positionNow(room));
@@ -109,7 +115,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
         logEvent(room, 'trivia', null, { eventId: e.id });
       });
     }
-
+    // Offer approaching variation points to the host (never applied without host/vote approval).
     room.title.timeline.filter((e) => e.type === 'variationPoint' && !room.applied[e.variationId] && !room.offered.has(e.variationId)
       && e.ts - 10 <= pos && e.ts > pos - 1).forEach((e) => {
       room.offered.add(e.variationId);
@@ -125,7 +131,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     room.lastTick = positionNow(room) - (action === 'seek' ? 0.001 : 0);
     if (action === 'seek') {
       clearTimeout(room.seekTimer);
-      room.seekTimer = setTimeout(() => {
+      room.seekTimer = setTimeout(() => { // fallback if the host never reports seekDone
         if (room.state.status === 'seeking') { broadcastPlayback(room, 'seekDone', room.hostId); }
       }, cfg.seekSettleMs);
     }
@@ -153,6 +159,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
   }
 
   function onHostGone(room) {
+    // Deterministic: pause for everyone immediately, flag the room, then promote after a grace window.
     room.hostDisconnected = true;
     if (room.state.status !== 'paused') {
       const r = setState(room, 'pause', {});
@@ -165,7 +172,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
       if (!room.hostDisconnected) return;
       const next = [...room.participants.values()]
         .filter((p) => p.userId !== room.hostId && p.sockets.size > 0)
-        .sort((a, b) => a.joinedAt - b.joinedAt || (a.userId < b.userId ? -1 : 1))[0];
+        .sort((a, b) => a.joinedAt - b.joinedAt || (a.userId < b.userId ? -1 : 1))[0]; // earliest joiner wins
       if (next) promoteHost(room, next.userId, 'host_timeout');
     }, cfg.hostGraceMs);
   }
@@ -191,6 +198,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     clearInterval(room.ticker); clearTimeout(room.hostTimer); clearTimeout(room.seekTimer); clearTimeout(room.idleTimer);
     if (room.vote) clearTimeout(room.vote.timer);
     [...room.participants.values()].forEach((p) => clearTimeout(p.leaveTimer));
+    // Participants still present leave "implicitly" so the log is complete and peaks reconcile.
     [...room.participants.values()].forEach((p) => logEvent(room, 'leave', p.userId, { reason: 'session_end' }));
     trackHost(room);
     const everyone = new Map([...(room.finished || new Map()), ...room.participants]);
@@ -201,6 +209,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     const summary = computeSessionStats(events, { startedAt: room.startedAt, endedAt });
     await repos.watchSpaces.update(room.id, { status: 'ended', endedAt, stats: summary });
     emitRoom(room, 'room.ended', { reason, stats: summary });
+    // Feed the recommender: one interaction per participant.
     const ids = [...everyone.keys()];
     const dur = room.title.durationSeconds;
     await Promise.all(ids.map(async (uid) => {
@@ -216,11 +225,12 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     return summary;
   }
 
+  // ---- AI (shared by sockets and REST) ------------------------------------------------------
   async function ask({ watchSpaceId, user, question, currentTs }) {
     const room = rooms.get(watchSpaceId);
     const title = room ? room.title : null;
     const t0 = Date.now();
-    const ts = room ? positionNow(room) : currentTs;
+    const ts = room ? positionNow(room) : currentTs; // live rooms: trust the room clock, not the client
     const answer = await engine.ask({ title: title || (await loadTitleForSpace(watchSpaceId)), currentTs: ts, question });
     const payload = {
       questionId: crypto.randomBytes(6).toString('hex'), userId: user.id, displayName: user.name,
@@ -243,6 +253,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     return repos.titles.findById(ws.titleId);
   }
 
+  // ---- socket wiring ------------------------------------------------------------------------
   io.use((socket, next) => {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) return next(new Error('unauthorized'));
@@ -254,6 +265,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     } catch (e) { return next(new Error(e.name === 'TokenExpiredError' ? 'token_expired' : 'unauthorized')); }
   });
 
+  // Re-validate the JWT on room-sensitive actions, not just at handshake.
   function guard(socket, ack) {
     if (socket.data.exp * 1000 <= Date.now()) {
       socket.emit('auth.expired', { ts: Date.now() });
@@ -273,6 +285,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
   function hostCtx(socket, ack) {
     const c = ctx(socket, ack);
     if (!c) return null;
+    // Server-side RBAC on the socket path: room host (or platform admin) only.
     if (!isHost(c.room, c.user.id) && c.user.role !== 'admin') { err(ack, 'Only the host can do that', 'forbidden'); return null; }
     return c;
   }
@@ -306,7 +319,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
         clearTimeout(room.idleTimer);
         let p = existing;
         const firstJoin = !p;
-        const reconnect = p && p.sockets.size === 0;
+        const reconnect = p && p.sockets.size === 0; // within the grace window: no duplicate join event
         if (!p) {
           p = { userId: user.id, displayName: user.name, role: user.role, sockets: new Set(), joinedAt: Date.now(), rtt: null, maxPosition: 0, lastDrift: null, leaveTimer: null };
           room.participants.set(user.id, p);
@@ -462,6 +475,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
       if (typeof ack === 'function') ack({ ok: true });
     });
 
+    // ---- variations / voting
     socket.on('room.variation.start', ({ variationId, durationMs } = {}, ack) => {
       const c = hostCtx(socket, ack); if (!c) return;
       const { room } = c;
@@ -483,7 +497,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
       const { room, user: u } = c;
       if (!room.vote || room.vote.variationId !== variationId) return err(ack, 'No open vote for that variation');
       if (!room.vote.options.some((o) => o.id === optionId)) return err(ack, 'Unknown option');
-      room.vote.votes[u.id] = optionId;
+      room.vote.votes[u.id] = optionId; // one vote per user; re-voting replaces
       const { counts, totalVotes } = tallyVotes(room.vote.options, room.vote.votes);
       emitRoom(room, 'room.variation.voteUpdate', { variationId, counts, totalVotes });
       if (typeof ack === 'function') ack({ ok: true });
@@ -512,6 +526,7 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
       logEvent(room, 'variation_applied', null, { variationId: vp.variationId, optionId });
     }
 
+    // ---- moderation
     socket.on('room.mod.mute', ({ userId, muted = true } = {}, ack) => {
       const c = hostCtx(socket, ack); if (!c) return;
       if (!c.room.participants.has(userId) || userId === c.room.hostId) return err(ack, 'Cannot mute that user');
@@ -561,8 +576,9 @@ function createGateway({ httpServer, repos, engine, cfg = config.realtime, onInt
     p.sockets.delete(socket.id);
     socket.leave(room.id);
     socket.data.watchSpaceId = null;
-    if (p.sockets.size > 0) return;
+    if (p.sockets.size > 0) return; // still connected in another tab
     if (isHost(room, userId)) onHostGone(room);
+    // Presence leave is delayed so a quick reconnect resumes silently (no duplicate join/leave events).
     clearTimeout(p.leaveTimer);
     p.leaveTimer = setTimeout(() => { if (p.sockets.size === 0) removeParticipant(room, userId, reason); }, cfg.reconnectGraceMs);
     if (p.leaveTimer.unref) p.leaveTimer.unref();

@@ -1,3 +1,4 @@
+// Writes docs/evidence/recommendations-sample.md: a user's interaction data next to the rail it produced.
 const fs = require('fs');
 const path = require('path');
 const { createMemoryRepos } = require('../src/repos/memory');
