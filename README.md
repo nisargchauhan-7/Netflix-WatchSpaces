@@ -295,7 +295,7 @@ Do not claim a test, deployment, or integration works unless you have personally
 
 Add the real deployment addresses after deploying the frontend and backend.
 
-- **Live application:** Not provided in this submission yet.
+- **Live application:** https://netflix-watch-spaces.vercel.app
 - **Backend health endpoint:** `https://YOUR_API_DOMAIN/api/health`
 - **GitHub repository:** https://github.com/nisargchauhan-7/Netflix-WatchSpaces 
 
