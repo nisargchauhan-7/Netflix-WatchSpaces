@@ -1,0 +1,49 @@
+{
+  "name": "watch-spaces-server",
+  "version": "1.0.0",
+  "description": "Netflix AI Watch Spaces - API, realtime gateway and AI content engine (MERN)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "start:memory": "STORE=memory node src/index.js",
+    "seed": "node scripts/seed.js",
+    "eval": "node scripts/evalRecs.js",
+    "loadtest": "node scripts/loadtest.js",
+    "test": "jest --runInBand --testPathIgnorePatterns=integration",
+    "test:integration": "jest --runInBand --testPathPattern=integration --testTimeout=60000",
+    "test:report": "node scripts/testReport.js",
+    "evidence:recs": "node scripts/exportRecsEvidence.js",
+    "create-admin": "node scripts/createAdmin.js",
+    "seed:catalog": "node scripts/seedCatalog.js",
+    "reseed": "node scripts/reseed.js",
+    "posters": "node scripts/fetchPosters.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "socket.io": "^4.8.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "socket.io-client": "^4.8.4"
+  },
+  "jest": {
+    "testEnvironment": "node"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

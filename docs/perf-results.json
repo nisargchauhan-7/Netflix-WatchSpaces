@@ -1,0 +1,55 @@
+{
+  "when": "2026-12-13T08:27:11.629Z",
+  "clients": 49,
+  "joinSuccess": {
+    "attempts": 50,
+    "succeeded": 50,
+    "ratePercent": 100
+  },
+  "environment": "in-process server, in-memory store, same machine",
+  "targets": {
+    "joinSuccessPercent": 99,
+    "fanoutMs": 500,
+    "driftMs": 250,
+    "aiP95Ms": 3000,
+    "apiP95Ms": 200
+  },
+  "fanoutLatencyMs": {
+    "n": 980,
+    "p50": 2,
+    "p95": 4,
+    "max": 5
+  },
+  "syncDriftMs": {
+    "n": 735,
+    "p50": 3,
+    "p95": 10,
+    "max": 24
+  },
+  "aiLatencyMs": {
+    "n": 245,
+    "p50": 34,
+    "p95": 40,
+    "max": 43
+  },
+  "apiLatencyMs": {
+    "n": 150,
+    "p50": 2,
+    "p95": 4,
+    "max": 10
+  },
+  "serverReportedDrift": {
+    "samples": 735,
+    "p50": 0.0030000000000001137,
+    "p95": 0.00999999999999801,
+    "max": 0.02400000000000091,
+    "corrections": 0
+  },
+  "verdict": {
+    "join": true,
+    "fanout": true,
+    "drift": true,
+    "ai": true,
+    "api": true
+  }
+}
