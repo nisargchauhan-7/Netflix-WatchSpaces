@@ -35,7 +35,7 @@ export default function Catalog({ category = '' }) {
   useEffect(() => { setTitles(category ? all.filter((t) => t.category === category) : all); setExpanded({}); }, [all, category]);
 
   const setParam = (key, value) => {
-    const next = new URLSearchParams(window.location.search); // read the address itself so a quick second click never works from a stale copy
+    const next = new URLSearchParams(window.location.search);
     if (value && value !== 'all') next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
   };

@@ -1,4 +1,3 @@
-// Minimal structured JSON logger. Never pass secrets/passwords/tokens in fields.
 const REDACT = new Set(['password', 'passwordHash', 'token', 'refreshToken', 'accessToken', 'authorization']);
 
 function redact(obj) {

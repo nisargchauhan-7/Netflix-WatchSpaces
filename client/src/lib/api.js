@@ -1,18 +1,15 @@
-// Tiny fetch wrapper. Keeps the session in localStorage and refreshes the access token when needed.
-// Empty = same site (Docker/nginx or Vite proxy). Set VITE_API_URL=https://your-backend when the frontend is hosted separately (e.g. Vercel).
-export const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
-const BASE = API_ORIGIN + '/api/v1';
+const BASE = '/api/v1';
 const KEY = 'watchspaces.session';
 
 export function getSession() {
   try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; }
 }
 export function saveSession(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode: ignore */ }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { }
   window.dispatchEvent(new Event('session-changed'));
 }
 export function clearSession() {
-  try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem(KEY); } catch (e) { }
   window.dispatchEvent(new Event('session-changed'));
 }
 
@@ -53,7 +50,7 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
   let session = getSession();
   let { res, data } = await run(session && session.accessToken);
   if (res.status === 401 && auth && session && session.refreshToken) {
-    session = await refreshSession(); // one retry with a fresh token
+    session = await refreshSession();
     ({ res, data } = await run(session.accessToken));
   }
   if (!res.ok) {

@@ -13,9 +13,6 @@ export const SHORTCUTS = [
   ['C', 'Subtitles on or off'], ['P', 'Picture in picture'], ['N / Shift + N', 'Next or previous episode'], ['?', 'Show this list'], ['Esc', 'Close menus'],
 ];
 
-// A video player for watching alone. It sits in the page like a normal player; Theater makes it wider and Full screen fills the screen.
-// Controls: play/pause, seeking with chapter marks, volume, speed, quality levels (when the title has an adaptive stream),
-// subtitles, picture-in-picture, fullscreen, keyboard shortcuts, and "up next" for series.
 export default function SoloPlayer({ title, subtitle, timeline, startAt, locale, onProgress, theater, onTheater, next, prev }) {
   const wrapRef = useRef(null);
   const videoRef = useRef(null);
@@ -61,7 +58,6 @@ export default function SoloPlayer({ title, subtitle, timeline, startAt, locale,
   const flashTimer = useRef(null);
   const say = (t) => { setFlash(t); clearTimeout(flashTimer.current); flashTimer.current = setTimeout(() => setFlash(''), 900); };
 
-  // ---- load the video whenever the source changes: adaptive stream first, plain file if that is unavailable ----------
   useEffect(() => {
     const v = videoRef.current; let dead = false;
     setEnded(false); setTime(0); setBuffered(0); setError(''); setNote(''); setBusy(true); setLevels([]); setLevel(-1); setAutoHeight(0); setCountdown(0);
@@ -104,7 +100,6 @@ export default function SoloPlayer({ title, subtitle, timeline, startAt, locale,
 
   useEffect(() => { const onFs = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', onFs); return () => document.removeEventListener('fullscreenchange', onFs); }, []);
 
-  // keyboard shortcuts (work anywhere on the page, except while typing)
   useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -137,23 +132,21 @@ export default function SoloPlayer({ title, subtitle, timeline, startAt, locale,
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle, seekBy, toggleFull, pip, poke, hasSubs, locale, subLocales, onTheater, next, prev]);
 
-  // report progress every 5 seconds while playing, and once more when leaving or changing episode
   const timeRef = useRef(0); const durRef = useRef(0); const endedRef = useRef(false);
   useEffect(() => {
     const id = setInterval(() => { const v = videoRef.current; if (v && !v.paused && v.duration) onProgress(v.currentTime, v.duration, false); }, 5000);
-    // refs are already cleared when the page closes, so the last known position is kept in plain variables
+
     return () => { clearInterval(id); if (durRef.current && timeRef.current > 0) onProgress(timeRef.current, durRef.current, endedRef.current); timeRef.current = 0; durRef.current = 0; endedRef.current = false; };
   }, [onProgress]);
   useEffect(() => () => { clearTimeout(hideTimer.current); clearTimeout(flashTimer.current); }, []);
 
-  // up next: a short countdown after an episode ends
   useEffect(() => {
     if (!ended || !next) return undefined;
     setCountdown(8);
     const id = setInterval(() => setCountdown((c) => c - 1), 1000);
     return () => clearInterval(id);
   }, [ended, next]);
-  useEffect(() => { if (ended && next && countdown === 0 && endedRef.current) next.go(); }, [countdown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ended && next && countdown === 0 && endedRef.current) next.go(); }, [countdown]);
 
   const pct = duration ? (time / duration) * 100 : 0;
   const qualityLabel = level === -1 ? (autoHeight ? `Auto (${autoHeight}p)` : 'Auto') : `${(levels.find((l) => l.index === level) || {}).height}p`;

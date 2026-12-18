@@ -92,7 +92,7 @@ describe('Stripe mode (Stripe calls are mocked)', () => {
     expect(form.get('metadata[plan]')).toBe('studio');
     expect(form.get('client_reference_id')).toBe(vic.user.id);
     expect(form.get('success_url')).toContain('{CHECKOUT_SESSION_ID}');
-    expect(JSON.stringify([...form.keys()])).not.toMatch(/card|number|cvc/i); // we never handle card details
+    expect(JSON.stringify([...form.keys()])).not.toMatch(/card|number|cvc/i);
   });
 
   test('confirm upgrades only for a paid session that belongs to the same account', async () => {
@@ -100,9 +100,9 @@ describe('Stripe mode (Stripe calls are mocked)', () => {
     const real = global.fetch;
     let body = session({ client_reference_id: vic.user.id, metadata: { userId: vic.user.id, plan: 'pro' } });
     jest.spyOn(global, 'fetch').mockImplementation(async (url, opts) => (String(url).startsWith('https://api.stripe.com') ? { ok: true, status: 200, json: async () => body } : real(url, opts)));
-    expect((await api(h, 'POST', '/billing/confirm', { token: sam.accessToken, body: { sessionId: 'cs_test_abc1234567890' } })).status).toBe(403); // someone else's payment
+    expect((await api(h, 'POST', '/billing/confirm', { token: sam.accessToken, body: { sessionId: 'cs_test_abc1234567890' } })).status).toBe(403);
     body = session({ payment_status: 'unpaid', client_reference_id: vic.user.id, metadata: { userId: vic.user.id, plan: 'pro' } });
-    expect((await api(h, 'POST', '/billing/confirm', { token: vic.accessToken, body: { sessionId: 'cs_test_abc1234567890' } })).status).toBe(400); // not paid
+    expect((await api(h, 'POST', '/billing/confirm', { token: vic.accessToken, body: { sessionId: 'cs_test_abc1234567890' } })).status).toBe(400);
     expect((await api(h, 'POST', '/billing/confirm', { token: vic.accessToken, body: { sessionId: '../etc' } })).status).toBe(400);
     body = session({ client_reference_id: vic.user.id, metadata: { userId: vic.user.id, plan: 'pro' } });
     const ok = await api(h, 'POST', '/billing/confirm', { token: vic.accessToken, body: { sessionId: 'cs_test_abc1234567890' } });
@@ -117,7 +117,7 @@ describe('Stripe mode (Stripe calls are mocked)', () => {
     const now = Math.floor(Date.now() / 1000);
     expect((await post()).status).toBe(400);
     expect((await post(sign(now, 'wrong'))).status).toBe(400);
-    expect((await post(sign(now - 4000))).status).toBe(400); // replayed old event
+    expect((await post(sign(now - 4000))).status).toBe(400);
     expect((await api(h, 'GET', '/auth/me', { token: sam.accessToken })).body.user.plan).toBe('free');
     expect((await post(sign(now))).status).toBe(200);
     expect((await api(h, 'GET', '/auth/me', { token: sam.accessToken })).body.user.plan).toBe('studio');

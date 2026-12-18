@@ -1,7 +1,3 @@
-// DEVELOPMENT ONLY. Wipes the database and seeds it again (catalogue of real titles, demo users, generated interactions).
-//   npm run reseed -- --yes
-// Refuses to run in production or without --yes. You will need to create your own admin again afterwards
-// (or use the demo admin: admin@watchspaces.dev, password from SEED_DEMO_PASSWORD, default Password123!).
 require('dotenv').config({ quiet: true });
 const config = require('../src/config');
 const { createRepos } = require('../src/repos');

@@ -58,7 +58,6 @@ export default function Watch() {
   const nextEp = idx >= 0 && episodes[idx + 1] ? { label: `S${episodes[idx + 1].season} E${episodes[idx + 1].number} ${episodes[idx + 1].name}`, go: () => go(episodes[idx + 1]) } : null;
   const prevEp = idx > 0 ? { label: '', go: () => go(episodes[idx - 1]) } : null;
 
-  // Resume position stays in this browser; watched time also goes to the server so recommendations can use it.
   const onProgress = useCallback((seconds, duration, ended) => {
     const finished = ended || (duration > 0 && seconds > duration - 15);
     saveProgress(user.id, progressKey, finished ? 0 : seconds, duration);

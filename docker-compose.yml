@@ -1,15 +1,8 @@
-# One command for the whole system:
-#     cp .env.example .env     (then fill in the two JWT secrets)
-#     docker compose up --build -d
-# Open http://localhost:8080
-#
-# Development with hot reload? Start only the database:  docker compose up -d mongo
-# and run the server and client from their folders (see README).
 services:
   mongo:
     image: mongo:7
     restart: unless-stopped
-    ports: ["127.0.0.1:27017:27017"]   # reachable from your machine only, never from the network
+    ports: ["127.0.0.1:27017:27017"]
     volumes: ["mongo_data:/data/db"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
@@ -33,12 +26,11 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
-      # Payments. Stripe key is optional; BILLING_DEMO=true gives a no-money demo checkout.
+
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       BILLING_DEMO: ${BILLING_DEMO:-false}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
-    # not published: only the web container can reach it
 
   web:
     build: ./client

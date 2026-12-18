@@ -42,7 +42,7 @@ describe('role changes', () => {
     const r = await api(h, 'PATCH', `/admin/users/${user.user.id}/role`, { token: admin.accessToken, body: { role: 'host' } });
     expect(r.status).toBe(200); expect(r.body.user.role).toBe('host');
     const refresh = await api(h, 'POST', '/auth/refresh', { body: { refreshToken: user.refreshToken } });
-    expect(refresh.status).toBe(401); // must sign in again to get the new role
+    expect(refresh.status).toBe(401);
     const again = await login(h, 'promote@example.com', 'Passw0rd!x');
     expect(again.user.role).toBe('host');
   });

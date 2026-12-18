@@ -1,5 +1,3 @@
-// Production-safe seed: the three authored titles (with timelines) plus the sample catalogue of real titles. No demo users, no fake interactions.
-// Safe to run more than once: titles that already exist (same name) are skipped.
 require('dotenv').config({ quiet: true });
 const { createRepos } = require('../src/repos');
 const { titles: authored, series: authoredSeries } = require('../data/titles');
@@ -13,7 +11,7 @@ const { validateTimeline } = require('../src/ai/timelineSchema');
   const repos = await createRepos();
   const current = await repos.titles.list({});
   const existing = new Set(current.map((t) => t.name));
-  for (const a of authored) { // databases made before adaptive streams existed get the stream address added
+  for (const a of authored) {
     const row = current.find((t) => t.name === a.name);
     if (row && a.streamUrl && !row.streamUrl) await repos.titles.update(row.id, { streamUrl: a.streamUrl });
   }
@@ -31,7 +29,7 @@ const { validateTimeline } = require('../src/ai/timelineSchema');
     added += 1;
   }
   for (const c of catalogue) {
-    const row = current.find((t) => t.name === c.name); // databases made before categories and episode guides existed
+    const row = current.find((t) => t.name === c.name);
     if (row && (row.category || '') !== (c.category || '')) await repos.titles.update(row.id, { category: c.category || '' });
     if (existing.has(c.name)) continue;
     await repos.titles.create({ name: c.name, description: `${c.kind === 'series' ? 'Series' : 'Film'}, ${c.year}. Catalogue entry for browsing and recommendations; no video attached.`, durationSeconds: c.minutes * 60, genres: c.genres, year: c.year, kind: c.kind, category: c.category || '', videoAssetUrl: '', posterUrl: posterUrlFromPath(posters[c.name]), hasTimeline: false, seasons: (guides[c.name] || {}).seasons || [] });

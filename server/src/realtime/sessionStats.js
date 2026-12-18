@@ -1,5 +1,3 @@
-// Session analytics are derived from the persisted event log, and the end-of-session snapshot is
-// computed by the same function, so dashboard numbers reconcile exactly with the log.
 function computeSessionStats(events, { startedAt, endedAt } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
   let concurrent = 0; let peak = 0;

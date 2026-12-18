@@ -1,6 +1,5 @@
 import { Component } from 'react';
 
-// Stops one broken component from turning the whole app into a blank white page.
 export default class ErrorBoundary extends Component {
   state = { failed: false };
 

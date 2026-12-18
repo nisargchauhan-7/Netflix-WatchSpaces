@@ -13,13 +13,12 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('session-changed', sync);
   }, []);
 
-  // Refresh the access token a minute before it expires so sockets and requests never see an expired token.
   useEffect(() => {
     if (!session) return undefined;
     const ttl = Math.max(30, (session.expiresIn || 900) - 60) * 1000;
     const id = setInterval(() => { refreshSession().catch(() => {}); }, ttl);
     return () => clearInterval(id);
-  }, [session && session.refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session && session.refreshToken]);
 
   const login = useCallback(async (email, password) => {
     const s = await api('/auth/login', { method: 'POST', body: { email, password }, auth: false });
@@ -30,7 +29,7 @@ export function AuthProvider({ children }) {
     saveSession(s);
   }, []);
   const logout = useCallback(async () => {
-    try { await api('/auth/logout', { method: 'POST' }); } catch (e) { /* already signed out */ }
+    try { await api('/auth/logout', { method: 'POST' }); } catch (e) { }
     clearSession();
   }, []);
 
@@ -38,5 +37,4 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// Every signed-in member can host a room. Who controls a room is decided per room, so there is no separate host account.
 export const canHost = (user) => Boolean(user);

@@ -1,4 +1,3 @@
-# ---- API image: small, runs as a non-root user ----
 FROM node:20-alpine AS deps
 WORKDIR /app
 COPY package*.json ./

@@ -1,7 +1,3 @@
-// Authored test titles. All three are Blender Foundation open movies (CC-BY 3.0), so they are
-// legal to use as sample video. IMPORTANT: the `ts` values are authored estimates; open each clip,
-// scrub through it and adjust timestamps (or upload a corrected timeline in the Admin page) so that
-// cards line up with what is on screen. Facts in `trivia` are production facts, independent of timing.
 const BUCKET = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample';
 
 const bigBuckBunny = {
@@ -9,7 +5,7 @@ const bigBuckBunny = {
   description: 'A giant, gentle rabbit is bullied by three woodland rodents and plans an elaborate, trap-filled revenge. Blender Foundation open movie.',
   durationSeconds: 596, genres: ['Animation', 'Comedy', 'Family'], year: 2008,
   videoAssetUrl: `${BUCKET}/BigBuckBunny.mp4`,
-  streamUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', // public multi-quality HLS copy (240p to 1080p)
+  streamUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
   events: [
     { id: 'bbb_s1', ts: 0, endTs: 40, type: 'scene', name: 'A quiet forest morning', text: 'The forest wakes up and Big Buck Bunny steps out to enjoy a calm, sunny morning.' },
     { id: 'bbb_c1', ts: 12, endTs: 120, type: 'character', characterId: 'big_buck', name: 'Big Buck Bunny', text: 'A huge, good-natured rabbit who lives in a peaceful meadow and only wants to be left alone.' },
@@ -44,7 +40,7 @@ const sintel = {
   description: 'A lone young woman raises an injured baby dragon, loses it, and sets out on a long, dangerous search to find it again. Blender Foundation open movie.',
   durationSeconds: 888, genres: ['Animation', 'Fantasy', 'Drama'], year: 2010,
   videoAssetUrl: `${BUCKET}/Sintel.mp4`,
-  streamUrl: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8', // public multi-quality HLS copy
+  streamUrl: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
   events: [
     { id: 'sin_s1', ts: 0, endTs: 150, type: 'scene', name: 'A lone traveller', text: 'Sintel, a young woman, travels alone through a harsh frozen landscape.' },
     { id: 'sin_c1', ts: 20, endTs: 888, type: 'character', characterId: 'sintel', name: 'Sintel', text: 'The determined young warrior at the centre of the story.' },
@@ -84,8 +80,6 @@ const elephantsDream = {
   ],
 };
 
-// A playable series: the Blender Foundation open movies (all CC-BY 3.0) shown as episodes, so the series features
-// (seasons, episode list, watched and remaining, next episode) can be used with real video.
 const openMovies = {
   name: 'Blender Open Movies',
   description: 'Short films made openly by the Blender Foundation, shown as one anthology. Every episode is free to share under Creative Commons Attribution 3.0.',

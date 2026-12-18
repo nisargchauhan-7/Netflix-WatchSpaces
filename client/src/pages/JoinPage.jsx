@@ -18,7 +18,7 @@ export default function JoinPage() {
     } catch (e) { setError(e.message); setBusy(false); }
   }
 
-  useEffect(() => { if (codeParam) join(codeParam); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (codeParam) join(codeParam); }, []);
 
   return (
     <main className="page narrow">

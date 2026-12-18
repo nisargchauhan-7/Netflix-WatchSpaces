@@ -32,7 +32,7 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
   app.use(requestContext);
   app.use(helmet());
   app.use(cors({ origin: config.clientOrigin, credentials: true }));
-  // Stripe signs the exact bytes it sends, so the webhook reads the raw body. It must be registered before express.json().
+
   app.post('/api/v1/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), wrap(async (req, res) => {
     const event = billing.verifyWebhook(req.body.toString('utf8'), req.get('stripe-signature'));
     await billing.handleEvent(event);
@@ -41,9 +41,8 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
   app.use(express.json({ limit: '1mb' }));
   app.use(noSqlSanitize);
 
-  // ---- health ---------------------------------------------------------------------------------
   app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'api', store: config.store, uptimeSeconds: Math.round(process.uptime()) }));
-  // Readiness: 200 only when the database answers. Load balancers and Docker use this; /health only says the process is up.
+
   app.get('/health/ready', wrap(async (_req, res) => {
     const dbOk = await repos.ping().then(() => true, () => false);
     res.status(dbOk ? 200 : 503).json({ status: dbOk ? 'ready' : 'not_ready', database: dbOk ? 'up' : 'down' });
@@ -55,7 +54,6 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
   const authLimiter = rateLimit({ windowMs: 60000, limit: config.env === 'test' ? 1000 : 30, standardHeaders: true, legacyHeaders: false });
   const askLimiter = rateLimit({ windowMs: 10000, limit: config.env === 'test' ? 1000 : 10, keyGenerator: (req) => (req.user ? req.user.id : req.ip), standardHeaders: true, legacyHeaders: false, validate: { keyGeneratorIpFallback: false } });
 
-  // ---- auth -----------------------------------------------------------------------------------
   api.post('/auth/register', authLimiter, wrap(async (req, res) => res.status(201).json(await auth.register(req.body || {}))));
   api.post('/auth/login', authLimiter, wrap(async (req, res) => res.json(await auth.login(req.body || {}))));
   api.post('/auth/refresh', authLimiter, wrap(async (req, res) => res.json(await auth.refresh((req.body || {}).refreshToken))));
@@ -93,10 +91,9 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
   }));
   api.post('/auth/change-password', authenticate, authLimiter, wrap(async (req, res) => res.json(await auth.changePassword(req.user.id, req.body || {}))));
 
-  // ---- catalog / timeline -----------------------------------------------------------------------
   api.get('/titles', authenticate, wrap(async (req, res) => {
     const genre = typeof req.query.genre === 'string' ? req.query.genre : undefined;
-    // the list leaves out every episode (they are large); the title page asks for them one title at a time
+
     res.json({ titles: (await repos.titles.list({ genre })).map(({ seasons, ...t }) => ({ ...t, ...summarize({ ...t, seasons }) })) });
   }));
   api.get('/titles/:id', authenticate, wrap(async (req, res) => {
@@ -105,19 +102,18 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     const { timeline, ...rest } = t;
     res.json({ title: { ...rest, ...summarize(t), timelineEventCount: (timeline || []).length } });
   }));
-  // PRD 7.3.2
+
   api.get('/titles/:id/timeline', authenticate, wrap(async (req, res) => {
     const t = await repos.titles.findById(req.params.id);
     if (!t) throw notFound('Title not found');
     const from = req.query.from === undefined ? 0 : Number(req.query.from);
     const to = req.query.to === undefined ? t.durationSeconds : Number(req.query.to);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to < from) throw bad('from/to must be numbers with 0 <= from <= to');
-    // Clients may hydrate the whole timeline for subtitle rendering; the AI engine itself never looks ahead.
+
     const events = engine.eventsBetween(t, from, to);
     res.json({ titleId: t.id, from, to, subtitleVersion: t.subtitleVersion, events });
   }));
 
-  // ---- admin: timeline management (server-enforced) -------------------------------------------
   const admin = express.Router();
   admin.use(authenticate, requireRole('admin'));
   admin.get('/timeline-schema', (_req, res) => res.json(timelineSchema));
@@ -147,14 +143,13 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     const parsed = parseTimeline(content, format);
     if (parsed.error) return res.status(422).json({ ok: false, errors: [{ path: '/', message: parsed.error }] });
     const result = validateTimeline(parsed.value, { durationSeconds: t.durationSeconds });
-    if (!result.ok) return res.status(422).json({ ok: false, errors: result.errors }); // malformed uploads are rejected, nothing is saved
+    if (!result.ok) return res.status(422).json({ ok: false, errors: result.errors });
     await repos.titles.update(t.id, { timeline: result.timeline, hasTimeline: true, subtitleVersion: (t.subtitleVersion || 1) + 1 });
     res.json({ ok: true, eventCount: result.timeline.length, subtitleVersion: (t.subtitleVersion || 1) + 1 });
   }));
   admin.post('/recommendations/retrain', wrap(async (_req, res) => res.json(await recs.retrain())));
   api.use('/admin', admin);
 
-  // ---- watch spaces ---------------------------------------------------------------------------
   async function loadMemberSpace(req) {
     const ws = await repos.watchSpaces.findById(req.params.id);
     if (!ws) throw notFound('Watch space not found');
@@ -163,13 +158,12 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     return ws;
   }
 
-  // PRD 7.3.1: only hosts (and admins) can create rooms.
   api.post('/watch-spaces', authenticate, requireRole('host'), wrap(async (req, res) => {
     const b = req.body || {};
     const title = await repos.titles.findById(String(b.titleId || ''));
     if (!title) throw bad('titleId does not match a title');
     if (!title.videoAssetUrl || !title.hasTimeline) throw bad('That title has no playable video/timeline yet');
-    // Room size depends on the plan: Free 8, Pro 25, Studio 50 (admins 50).
+
     const me = (await repos.users.findById(req.user.id)) || req.user;
     const limit = billing.maxRoomFor(me);
     const max = b.maxParticipants === undefined ? Math.min(25, limit) : Number(b.maxParticipants);
@@ -180,7 +174,7 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     const privacy = b.privacy === undefined ? 'invite' : b.privacy;
     if (!['public', 'invite'].includes(privacy)) throw bad('privacy must be public or invite');
     let ws = null;
-    for (let i = 0; i < 5 && !ws; i += 1) { // regenerate on the (rare) invite-code collision
+    for (let i = 0; i < 5 && !ws; i += 1) {
       try {
         ws = await repos.watchSpaces.create({
           name: sanitizeText(b.name, 80) || `${title.name} watch party`, titleId: title.id, hostUserId: req.user.id,
@@ -193,7 +187,6 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     res.status(201).json({ watchSpaceId: ws.id, inviteCode: ws.inviteCode, status: ws.status, hostUserId: ws.hostUserId, createdAt: ws.createdAt, name: ws.name });
   }));
 
-  // ---- billing --------------------------------------------------------------------------------
   api.get('/billing/plans', wrap(async (_req, res) => res.json(billing.publicPlans())));
   api.post('/billing/checkout', authenticate, wrap(async (req, res) => {
     const me = await repos.users.findById(req.user.id);
@@ -238,7 +231,6 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     res.json({ messages: await repos.chat.recent(ws.id, limit) });
   }));
 
-  // PRD 7.3.3. userId comes from the verified JWT, never from the request body.
   api.post('/watch-spaces/:id/ai/ask', authenticate, askLimiter, wrap(async (req, res) => {
     const ws = await loadMemberSpace(req);
     if (ws.status === 'ended') throw bad('This session has ended');
@@ -259,7 +251,6 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     res.json({ watchSpaceId: ws.id, status: ws.status, stats: fromLog, snapshot: ws.stats, eventCount: events.length, reconciled: ws.stats ? JSON.stringify(ws.stats) === JSON.stringify(fromLog) : null });
   }));
 
-  // ---- interactions, recommendations, dashboard ------------------------------------------------
   api.post('/interactions', authenticate, wrap(async (req, res) => {
     const b = req.body || {};
     const title = await repos.titles.findById(String(b.titleId || ''));
@@ -280,7 +271,7 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
   api.get('/recommendations', authenticate, wrap(async (req, res) => {
     res.json({ recommendations: await recs.forUser(req.user.id, Math.min(20, Number(req.query.limit) || 10)), model: recs.status() });
   }));
-  // ---- admin console: users, roles, usage (all admin-only, enforced here on the server) -----------
+
   const ROLES = ['viewer', 'host', 'admin'];
   api.get('/admin/users', authenticate, requireRole('admin'), wrap(async (_req, res) => {
     const [users, spaces] = await Promise.all([repos.users.all(), repos.watchSpaces.listAll()]);
@@ -294,7 +285,7 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
     if (req.params.id === req.user.id) throw bad('You cannot change your own role. Ask another admin.');
     const target = await repos.users.findById(req.params.id);
     if (!target) throw notFound('User not found');
-    // Clearing the refresh token means the old role stops working as soon as the current access token expires.
+
     const updated = await repos.users.update(target.id, { role, refreshTokenHash: null });
     log.info('admin.role_changed', { requestId: req.id, by: req.user.id, target: target.id, from: target.role, to: role });
     res.json({ user: auth.publicUser(updated) });
@@ -341,7 +332,7 @@ function createApp({ repos, engine, gatewayRef = { current: null } }) {
 
   app.use('/api/v1', api);
   app.use((_req, _res, next) => next(notFound('Route not found')));
-  // eslint-disable-next-line no-unused-vars
+
   app.use((e, req, res, _next) => {
     if (e instanceof HttpError) return res.status(e.status).json({ error: e.message, details: e.details });
     if (e && e.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });

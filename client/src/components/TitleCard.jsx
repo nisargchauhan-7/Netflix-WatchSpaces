@@ -16,7 +16,6 @@ export function Poster({ title, className = '' }) {
   );
 }
 
-// The picture and the name open the title page. Any buttons passed as children sit below the link.
 export default function TitleCard({ title, subtitle, children }) {
   return (
     <article className="title-card">

@@ -1,7 +1,5 @@
 import { GENRE_COLORS } from '../lib/format.js';
 
-// Original generated artwork for titles that have no poster image. The picture is chosen from the title's
-// name and genres, so a title always looks the same. It is not copied from any real poster.
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i += 1) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h; };
 
 export default function PosterArt({ title }) {

@@ -43,7 +43,7 @@ test('only the host can drive playback; participants receive it and a late joine
   const late = await connect(h, c.viewer2.accessToken);
   const j = await emit(late, 'room.join', { watchSpaceId: c.ws.watchSpaceId, inviteCode: c.ws.inviteCode });
   expect(j.state.status).toBe('playing');
-  expect(Math.abs(j.state.positionSeconds - 100.5)).toBeLessThan(0.25); // within the 250ms acceptance window
+  expect(Math.abs(j.state.positionSeconds - 100.5)).toBeLessThan(0.25);
   late.close(); close(c);
 });
 
@@ -73,9 +73,9 @@ test('chat is ordered, sanitized, persisted and replayed to a reconnecting clien
   await sleep(100);
   expect(received.map((m) => m.seq)).toEqual([...received.map((m) => m.seq)].sort((a, b) => a - b));
   expect(received).toHaveLength(5);
-  expect(received[2].body).toBe('hello'); // markup stripped server-side
+  expect(received[2].body).toBe('hello');
   expect((await emit(c.hostSock, 'room.chat.message', { body: '   ' })).ok).toBe(false);
-  await sleep(120); // flush window
+  await sleep(120);
   const re = await connect(h, c.viewer2.accessToken);
   const j = await emit(re, 'room.join', { watchSpaceId: c.ws.watchSpaceId, inviteCode: c.ws.inviteCode });
   expect(j.messages.map((m) => m.body)).toEqual(['msg 1', 'msg 2', 'hello', 'msg 4', 'msg 5']);
@@ -88,7 +88,7 @@ test('trivia card fires within 1s of its authored timestamp, once', async () => 
   const c = await setup();
   const cards = []; c.vSock.on('room.ai.trivia', (m) => cards.push({ ...m.payload, at: Date.now() }));
   const start = Date.now();
-  await emit(c.hostSock, 'room.playback.update', { state: 'play', positionSeconds: 18.5 }); // trivia bbb_t1 is at ts=20
+  await emit(c.hostSock, 'room.playback.update', { state: 'play', positionSeconds: 18.5 });
   await sleep(2200);
   expect(cards.map((x) => x.eventId)).toEqual(['bbb_t1']);
   expect(cards[0].at - start - 1500).toBeLessThan(1000);
@@ -114,7 +114,7 @@ test('variation vote: tallied once, applied identically to every client', async 
   const a1 = once(c.hostSock, 'room.variation.applied'); const a2 = once(c.vSock, 'room.variation.applied');
   expect((await emit(c.vSock, 'room.variation.start', { variationId: 'bbb_v1' })).code).toBe('forbidden');
   expect((await emit(c.hostSock, 'room.variation.start', { variationId: 'bbb_v1', durationMs: 1000 })).ok).toBe(true);
-  expect((await emit(c.hostSock, 'room.variation.start', { variationId: 'bbb_v1' })).ok).toBe(false); // one vote at a time
+  expect((await emit(c.hostSock, 'room.variation.start', { variationId: 'bbb_v1' })).ok).toBe(false);
   await emit(c.vSock, 'room.variation.vote', { variationId: 'bbb_v1', optionId: 'b' });
   await emit(c.hostSock, 'room.variation.vote', { variationId: 'bbb_v1', optionId: 'b' });
   const [r1, r2] = await Promise.all([a1, a2]);
@@ -150,7 +150,7 @@ test('moderation: mute, lock, remove (banned), transfer host', async () => {
 test('host disconnect is deterministic: pause for all, then promote the earliest joiner after the grace window', async () => {
   const c = await setup();
   await emit(c.hostSock, 'room.playback.update', { state: 'play', positionSeconds: 10 });
-  await sleep(100); // let the 'play' broadcast land before we listen for the pause
+  await sleep(100);
   const flagged = once(c.vSock, 'room.host.disconnected'); const paused = once(c.vSock, 'room.playback.update');
   c.hostSock.close();
   await flagged; expect((await paused).payload.status).toBe('paused');
@@ -166,7 +166,7 @@ test('host reconnecting inside the grace window keeps the host role', async () =
   const again = await connect(h, c.host.accessToken);
   const j = await emit(again, 'room.join', { watchSpaceId: c.ws.watchSpaceId });
   expect(j.you.isHost).toBe(true); await back;
-  await sleep(400); // longer than the grace window: nobody gets promoted
+  await sleep(400);
   expect((await emit(again, 'room.playback.update', { state: 'play', positionSeconds: 3 })).ok).toBe(true);
   again.close(); close(c);
 });
@@ -200,7 +200,7 @@ test('ending a session persists stats that reconcile with the event log and feed
   await emit(c.hostSock, 'room.chat.message', { body: 'one' }); await sleep(120);
   await emit(c.vSock, 'room.chat.message', { body: 'two' });
   await emit(c.vSock, 'room.ai.ask', { question: 'Who is Big Buck Bunny?' });
-  await sleep(1800); // lets the trivia at ts=20 fire
+  await sleep(1800);
   const end = await emit(c.hostSock, 'room.end', {});
   expect(end.ok).toBe(true);
   expect(end.stats).toMatchObject({ peakConcurrent: 2, uniqueParticipants: 2, chatMessages: 2, aiQuestions: 1 });
@@ -211,7 +211,7 @@ test('ending a session persists stats that reconcile with the event log and feed
   const ints = await h.repos.interactions.byUser(c.viewer.user.id);
   expect(ints.find((i) => i.titleId === c.title.id)).toBeTruthy();
   const hostInt = (await h.repos.interactions.byUser(c.host.user.id)).find((i) => i.titleId === c.title.id);
-  expect(hostInt.watchedSeconds).toBeGreaterThanOrEqual(19); // host progress is tracked from the room clock
+  expect(hostInt.watchedSeconds).toBeGreaterThanOrEqual(19);
   expect((await emit(await connect(h, c.viewer.accessToken), 'room.join', { watchSpaceId: c.ws.watchSpaceId, inviteCode: c.ws.inviteCode })).code).toBe('not_found');
   close(c);
 });

@@ -1,6 +1,3 @@
-// In-memory repositories with the same interface as repos/mongo.js.
-// Used for unit tests and for running the demo without a MongoDB instance (STORE=memory).
-// NOT a substitute for MongoDB in the real build: data is lost on restart.
 const { newId } = require('../utils/ids');
 
 const clone = (o) => (o === null || o === undefined ? o : JSON.parse(JSON.stringify(o)));

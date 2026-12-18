@@ -6,7 +6,6 @@
     <title>WatchSpaces: watch together, on the same frame</title>
     <meta name="description" content="Group screening rooms with synced playback and an AI co-pilot that answers questions about the scene you are watching." />
     <script>
-      // Set the theme before first paint so there is no flash of the wrong colours.
       try { var t = localStorage.getItem('watchspaces.theme'); if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
     </script>
   </head>

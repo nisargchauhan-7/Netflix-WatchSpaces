@@ -1,7 +1,3 @@
-// Offline evaluation of the recommender on the generated dataset. Prints real measured numbers.
-// Two protocols are reported:
-//   A) held-out generated set (PRD 1.3): extra likes drawn from each user's taste model that the model never trains on
-//   B) leave-out split of the training interactions (stricter: unseen-but-liked titles count as misses)
 const { createMemoryRepos } = require('../src/repos/memory');
 const { seed } = require('./seedData');
 const { train, recommend, evaluate } = require('../src/recs/recommender');

@@ -1,5 +1,3 @@
-// Seed: three authored test titles + a sample catalogue of real titles + demo users + a SYNTHETIC interaction
-// dataset (generated, deterministic) used to train and evaluate the recommender.
 const bcrypt = require('bcryptjs');
 const { titles: authored, series: authoredSeries } = require('../data/titles');
 const guides = require('../data/episodes.json');
@@ -8,7 +6,7 @@ const posters = require('../data/posters.json');
 const { posterUrlFromPath } = require('../src/lib/posters');
 const { validateTimeline } = require('../src/ai/timelineSchema');
 
-function rng(seed) { // mulberry32: deterministic so evaluation numbers are reproducible
+function rng(seed) {
   let a = seed;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -29,7 +27,7 @@ async function seed(repos, { quiet = false, syntheticUsers = 80, seedValue = 42,
   for (const a of authoredSeries) {
     created.push(await repos.titles.create({ name: a.name, description: a.description, durationSeconds: a.durationSeconds, genres: a.genres, year: a.year, kind: 'series', category: a.category || '', videoAssetUrl: '', posterUrl: posterUrlFromPath(posters[a.name]), hasTimeline: false, seasons: a.seasons }));
   }
-  // Catalogue entries of real titles (no video): they give browsing and the recommender a realistic item pool.
+
   for (const c of catalogue) {
     created.push(await repos.titles.create({ name: c.name, description: `${c.kind === 'series' ? 'Series' : 'Film'}, ${c.year}. Catalogue entry for browsing and recommendations; no video attached.`, durationSeconds: c.minutes * 60, genres: c.genres, year: c.year, kind: c.kind, category: c.category || '', videoAssetUrl: '', posterUrl: posterUrlFromPath(posters[c.name]), hasTimeline: false, seasons: (guides[c.name] || {}).seasons || [] }));
   }
@@ -45,8 +43,8 @@ async function seed(repos, { quiet = false, syntheticUsers = 80, seedValue = 42,
 
   const synthHash = await bcrypt.hash(`synthetic-${seedValue}`, 4);
   const interactions = [];
-  const holdout = new Map(); // userId -> Set(titleId): extra likes the model never sees (for offline evaluation)
-  const sample = (fav, count, exclude) => { // draws titles using the user's latent taste: 75% from favourite genres
+  const holdout = new Map();
+  const sample = (fav, count, exclude) => {
     const chosen = new Set(); let guard = 0;
     while (chosen.size < count && guard < 500) {
       guard += 1;
@@ -67,11 +65,11 @@ async function seed(repos, { quiet = false, syntheticUsers = 80, seedValue = 42,
     const user = await repos.users.create({ email: `synthetic${String(u).padStart(2, '0')}@example.com`, displayName: `Synthetic ${u}`, passwordHash: synthHash, role: 'viewer', preferences: { subtitleLocale: 'en', genreAffinity: [] } });
     const train = sample(fav, 18 + Math.floor(rand() * 13), new Set());
     train.forEach((i) => interactions.push({ userId: user.id, ...i }));
-    // held-out set: further titles this user would watch, never inserted into the database
+
     const later = sample(fav, 10, new Set(train.map((i) => i.titleId)));
     holdout.set(user.id, new Set(later.filter((i) => i.rating >= 4).map((i) => i.titleId)));
   }
-  // A few demo-user interactions so their rails are not empty on first login.
+
   [['viewer@watchspaces.dev', ['Comedy']], ['viewer2@watchspaces.dev', ['Sci-Fi']], ['host@watchspaces.dev', ['Animation']]].forEach(([email, gs]) => {
     created.filter((t) => t.genres.some((g) => gs.includes(g)) && !t.hasTimeline).slice(0, 4).forEach((t) => {
       interactions.push({ userId: demo[email].id, titleId: t.id, rating: 5, completed: true, watchedSeconds: t.durationSeconds, coWatchedWith: [] });

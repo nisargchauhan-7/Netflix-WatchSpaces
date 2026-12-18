@@ -1,12 +1,3 @@
-// Fetches poster paths AND series episode guides (seasons and episode names) for the sample catalogue from TMDB and saves them in
-// data/posters.json and data/episodes.json.
-// Needs a free TMDB account: https://www.themoviedb.org/settings/api  (copy the "API Key", or the "API Read Access Token").
-//
-//   TMDB_API_KEY=your_key node scripts/fetchPosters.js            # writes data/posters.json
-//   TMDB_API_KEY=your_key node scripts/fetchPosters.js --apply    # also updates titles already in the database
-//
-// Titles with no clear match are listed at the end and keep their generated gradient. Nothing is guessed.
-// TMDB terms: show the attribution line (the Browse page does) and do not claim TMDB endorses this product.
 require('dotenv').config({ quiet: true });
 const fs = require('fs');
 const path = require('path');
@@ -14,9 +5,8 @@ const { titles: authored } = require('../data/titles');
 const catalogue = [...authored.map((a) => ({ name: a.name, year: a.year, kind: 'movie' })), ...require('../data/catalogue')];
 const { pickResult, posterUrlFromPath } = require('../src/lib/posters');
 
-// Optional fixes for titles TMDB lists under another name or year: { "Tom and Jerry": { "name": "...", "year": 1975 } }
 let aliases = {};
-try { aliases = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/posterAliases.json'), 'utf8')); } catch (e) { /* none */ }
+try { aliases = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/posterAliases.json'), 'utf8')); } catch (e) { }
 const lookup = (c) => ({ kind: c.kind, name: (aliases[c.name] || {}).name || c.name, year: (aliases[c.name] || {}).year || c.year });
 
 const FILE = path.join(__dirname, '../data/posters.json');
@@ -34,7 +24,6 @@ async function get(pathAndQuery, extra = {}) {
   return res.json();
 }
 
-// Seasons and episode names for one series (season 0, the specials, is left out).
 async function episodeGuide(tvId) {
   const show = await get(`/tv/${tvId}`);
   const seasons = [];
@@ -62,7 +51,7 @@ async function tmdb(kind, name, year) {
 (async () => {
   if (!KEY) throw new Error('Set TMDB_API_KEY first. Free key: https://www.themoviedb.org/settings/api');
   let saved = {};
-  try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { /* first run */ }
+  try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { }
   const missed = [];
   for (const c of catalogue) {
     if (saved[c.name]) continue;
@@ -72,9 +61,9 @@ async function tmdb(kind, name, year) {
     if (r) saved[c.name] = r.poster_path; else missed.push(c.name);
     await sleep(120);
   }
-  // episode guides for series
+
   let guides = {};
-  try { guides = JSON.parse(fs.readFileSync(EP_FILE, 'utf8')); } catch (e) { /* first run */ }
+  try { guides = JSON.parse(fs.readFileSync(EP_FILE, 'utf8')); } catch (e) { }
   const noGuide = [];
   for (const c of catalogue.filter((x) => x.kind === 'series' && !x.seasons && !guides[x.name])) {
     const w = lookup(c);

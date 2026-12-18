@@ -32,7 +32,6 @@ const once = (s, ev, ms = 2000) => new Promise((resolve, reject) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Create a room as the demo host and return handles.
 async function makeRoom(h, opts = {}) {
   const host = await login(h, 'host@watchspaces.dev');
   const titles = (await api(h, 'GET', '/titles', { token: host.accessToken })).body.titles;

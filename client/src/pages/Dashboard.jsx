@@ -16,7 +16,7 @@ export default function Dashboard() {
   const load = useCallback(() => api('/dashboard').then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); api('/titles').then((r) => setCatalogue(r.titles)).catch(() => {}); }, [load]);
   const byId = useMemo(() => new Map(catalogue.map((t) => [t.id, t])), [catalogue]);
-  // Progress keys are a title id, or "titleId:s1e2" for one episode of a series.
+
   const resume = useMemo(() => Object.entries(getAllProgress(user.id)).sort((a, b) => b[1].at - a[1].at).map(([key, p]) => {
     const [id, ep] = key.split(':'); const m = ep && /^s(\d+)e(\d+)$/.exec(ep);
     return { key, title: byId.get(id), p, season: m ? m[1] : null, episode: m ? m[2] : null };
@@ -25,7 +25,7 @@ export default function Dashboard() {
 
   async function rate(titleId, rating) {
     await api('/interactions', { method: 'POST', body: { titleId, rating } });
-    load(); // the recommendation rail refreshes from the new interaction data
+    load();
   }
 
   if (error) return <main className="page"><div className="alert error">{error}</div></main>;

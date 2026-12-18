@@ -2,7 +2,6 @@ const crypto = require('crypto');
 
 const newId = () => crypto.randomBytes(12).toString('hex');
 
-// Unambiguous characters only (no 0/O/1/I) so codes can be read aloud.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newInviteCode() {
   let s = '';

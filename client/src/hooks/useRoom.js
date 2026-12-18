@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { getSession, refreshSession, API_ORIGIN } from '../lib/api.js';
+import { getSession, refreshSession } from '../lib/api.js';
 
-// Everything the room page needs from the real-time gateway lives in this hook:
-// connection + join (re)handshake, clock sync, and one piece of state per server event.
 export function useRoom(watchSpaceId) {
   const [socket, setSocket] = useState(null);
-  const [status, setStatus] = useState('connecting'); // connecting | joined | reconnecting | error | removed | ended
+  const [status, setStatus] = useState('connecting'); 
   const [error, setError] = useState('');
   const [snapshot, setSnapshot] = useState(null);
   const [participants, setParticipants] = useState([]);
@@ -24,7 +22,7 @@ export function useRoom(watchSpaceId) {
   const [ended, setEnded] = useState(null);
   const [quality, setQuality] = useState({ rtt: null });
 
-  const offsetRef = useRef(0); // serverTime ≈ Date.now() + offset
+  const offsetRef = useRef(0);
   const rttRef = useRef(null);
   const sockRef = useRef(null);
   const myId = getSession() && getSession().user.id;
@@ -39,15 +37,13 @@ export function useRoom(watchSpaceId) {
 
   useEffect(() => {
     const invite = (() => { try { return sessionStorage.getItem(`invite:${watchSpaceId}`) || undefined; } catch (e) { return undefined; } })();
-    // auth is a function so every (re)connect uses the freshest access token
-    const sock = io(API_ORIGIN || undefined, { transports: ['websocket'], auth: (cb) => cb({ token: getSession() && getSession().accessToken }) });
+    const sock = io({ transports: ['websocket'], auth: (cb) => cb({ token: getSession() && getSession().accessToken }) });
     sockRef.current = sock;
     setSocket(sock);
     let alive = true;
     const timers = new Set();
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
 
-    // --- clock sync (NTP-style, keeps the lowest-RTT sample) ---
     let best = null;
     const ping = () => {
       if (!sock.connected) return;
@@ -67,7 +63,7 @@ export function useRoom(watchSpaceId) {
       sock.emit('room.join', { watchSpaceId, inviteCode: invite }, (ack) => {
         if (!alive) return;
         if (!ack || !ack.ok) { setStatus('error'); setError((ack && ack.error) || 'Could not join'); return; }
-        offsetRef.current = ack.serverNow - Date.now(); // coarse clock estimate until the ping samples arrive
+        offsetRef.current = ack.serverNow - Date.now();
         setSnapshot(ack); setStatus('joined'); setError('');
         setParticipants(ack.participants); setHostId(ack.room.hostId); setLocked(ack.room.locked);
         setHostDisconnected(ack.room.hostDisconnected); setApplied(ack.applied || {}); setMyMuted(ack.you.muted);

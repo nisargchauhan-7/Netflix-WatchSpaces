@@ -55,7 +55,7 @@ describe('server-side RBAC', () => {
     const playable = titles.find((t) => t.hasTimeline && t.videoAssetUrl);
     const r = await api(h, 'POST', '/watch-spaces', { token: viewer.accessToken, body: { titleId: playable.id } });
     expect(r.status).toBe(201);
-    // ...but being a member does not let you read someone else's room
+
     expect((await api(h, 'GET', `/watch-spaces/${r.body.watchSpaceId}`, { token: host.accessToken })).status).toBe(403);
     expect((await api(h, 'GET', `/watch-spaces/${r.body.watchSpaceId}`, { token: viewer.accessToken })).status).toBe(200);
   });
@@ -136,7 +136,7 @@ describe('recommendations & interactions', () => {
     const after = (await api(h, 'GET', '/recommendations', { token: tok })).body;
     expect(JSON.stringify(after.recommendations)).not.toBe(JSON.stringify(before));
     expect(after.recommendations.length).toBeGreaterThan(0);
-    expect(after.recommendations.every((r) => !horror.some((t) => t.id === r.title.id))).toBe(true); // never re-recommends seen titles
+    expect(after.recommendations.every((r) => !horror.some((t) => t.id === r.title.id))).toBe(true);
     expect((await api(h, 'POST', '/interactions', { token: tok, body: { titleId: titles[0].id, rating: 9 } })).status).toBe(400);
   });
 });

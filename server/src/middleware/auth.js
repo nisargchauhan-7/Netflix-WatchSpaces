@@ -1,7 +1,6 @@
 const { verifyAccess } = require('../services/auth');
 const { unauthorized, forbidden } = require('../utils/errors');
 
-// Verifies the Bearer JWT and attaches req.user = { id, role, name }.
 function authenticate(req, _res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
@@ -15,8 +14,6 @@ function authenticate(req, _res, next) {
   }
 }
 
-// Server-side RBAC. Every signed-in member can host a room, so 'viewer' and 'host' are one tier (the 'host' value is kept
-// only so older accounts keep working). Admin is the only higher tier. Who controls a room is decided per room, not by role.
 const RANK = { viewer: 2, host: 2, admin: 3 };
 const hasRole = (userRole, minRole) => (RANK[userRole] || 0) >= RANK[minRole];
 
