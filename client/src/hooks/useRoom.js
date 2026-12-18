@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { getSession, refreshSession } from '../lib/api.js';
+import { getSession, refreshSession, API_ORIGIN } from '../lib/api.js';
 
 export function useRoom(watchSpaceId) {
   const [socket, setSocket] = useState(null);

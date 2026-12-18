@@ -1,4 +1,5 @@
-const BASE = '/api/v1';
+export const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const BASE = API_ORIGIN + '/api/v1';
 const KEY = 'watchspaces.session';
 
 export function getSession() {
